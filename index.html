@@ -1,0 +1,508 @@
+<!DOCTYPE html>
+<html lang="ur" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+  <title>Urdu GPT</title>
+  <style>
+    /* ── NO external font requests — 100% self-contained ── */
+    :root {
+      --green:      #1a7a4a;
+      --green-light:#23a863;
+      --green-dark: #0d4f2e;
+      --gold:       #c9a84c;
+      --gold-light: #f0d080;
+      --cream:      #fdf6e3;
+      --white:      #ffffff;
+      --gray-100:   #f3f3f3;
+      --gray-200:   #e0e0e0;
+      --gray-500:   #888;
+      --shadow:     0 4px 32px rgba(10,60,30,0.13);
+      /* Urdu-capable system font stack — works on Android & iOS without download */
+      --font-urdu: 'Noto Nastaliq Urdu', 'Jameel Noori Nastaleeq',
+                   'Urdu Typesetting', 'Alvi Nastaleeq',
+                   'Nafees Web Naskh', 'Arial Unicode MS', serif;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: var(--font-urdu);
+      background: linear-gradient(135deg, #0d4f2e 0%, #1a7a4a 60%, #23a863 100%);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      direction: rtl;
+    }
+
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image:
+        radial-gradient(circle at 20% 20%, rgba(201,168,76,0.10) 0%, transparent 50%),
+        radial-gradient(circle at 80% 80%, rgba(201,168,76,0.08) 0%, transparent 50%);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .app-wrapper {
+      position: relative;
+      z-index: 1;
+      width: 100%;
+      max-width: 480px;
+      margin: 0 auto;
+    }
+
+    /* ── Header ── */
+    .header {
+      background: linear-gradient(135deg, var(--green-dark) 0%, var(--green) 100%);
+      border-radius: 22px 22px 0 0;
+      padding: 22px 24px 18px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      border-bottom: 2.5px solid var(--gold);
+      box-shadow: 0 2px 16px rgba(10,60,30,0.18);
+    }
+
+    .logo-circle {
+      width: 52px; height: 52px;
+      background: linear-gradient(135deg, var(--gold) 0%, var(--gold-light) 100%);
+      border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 26px;
+      flex-shrink: 0;
+      box-shadow: 0 2px 12px rgba(201,168,76,0.35);
+    }
+
+    .header-text h1 {
+      font-family: var(--font-urdu);
+      color: var(--gold-light);
+      font-size: 22px;
+      font-weight: 700;
+      line-height: 1.3;
+    }
+
+    .header-text p {
+      color: rgba(255,255,255,0.72);
+      font-size: 12px;
+      margin-top: 3px;
+      font-family: var(--font-urdu);
+      direction: rtl;
+    }
+
+    .status-dot {
+      width: 9px; height: 9px;
+      background: #4ade80;
+      border-radius: 50%;
+      display: inline-block;
+      margin-left: 5px;
+      box-shadow: 0 0 6px #4ade80;
+      animation: pulse 2s infinite;
+    }
+
+    @keyframes pulse {
+      0%,100% { opacity:1; }
+      50%      { opacity:0.4; }
+    }
+
+    /* ── Chat area ── */
+    .chat-area {
+      background: var(--cream);
+      min-height: 380px;
+      max-height: 52vh;
+      overflow-y: auto;
+      padding: 20px 16px 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      scroll-behavior: smooth;
+    }
+
+    .chat-area::-webkit-scrollbar { width: 4px; }
+    .chat-area::-webkit-scrollbar-thumb { background: var(--green-light); border-radius: 2px; }
+
+    .msg {
+      display: flex;
+      gap: 10px;
+      animation: fadeUp 0.35s ease;
+    }
+
+    @keyframes fadeUp {
+      from { opacity:0; transform:translateY(12px); }
+      to   { opacity:1; transform:translateY(0); }
+    }
+
+    .msg.user { flex-direction: row-reverse; }
+
+    .avatar {
+      width: 34px; height: 34px;
+      border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 16px;
+      flex-shrink: 0;
+    }
+
+    .msg.bot .avatar  { background: linear-gradient(135deg,var(--gold),var(--gold-light)); box-shadow:0 2px 8px rgba(201,168,76,0.3); }
+    .msg.user .avatar { background: linear-gradient(135deg,var(--green),var(--green-light)); box-shadow:0 2px 8px rgba(26,122,74,0.3); }
+
+    .bubble {
+      max-width: 78%;
+      padding: 11px 16px;
+      border-radius: 18px;
+      font-size: 15px;
+      line-height: 1.9;
+      font-family: var(--font-urdu);
+      direction: rtl;
+    }
+
+    .msg.bot .bubble {
+      background: var(--white);
+      color: #1a2e1f;
+      border-top-right-radius: 4px;
+      box-shadow: 0 2px 10px rgba(10,60,30,0.08);
+      border-right: 3px solid var(--gold);
+    }
+
+    .msg.user .bubble {
+      background: linear-gradient(135deg,var(--green),var(--green-light));
+      color: var(--white);
+      border-top-left-radius: 4px;
+      box-shadow: 0 2px 10px rgba(26,122,74,0.2);
+    }
+
+    .typing-bubble {
+      background: var(--white);
+      border-right: 3px solid var(--gold);
+      padding: 14px 18px;
+      border-radius: 18px;
+      border-top-right-radius: 4px;
+      box-shadow: 0 2px 10px rgba(10,60,30,0.08);
+      display: flex; gap: 5px; align-items: center;
+    }
+
+    .dot {
+      width: 7px; height: 7px;
+      background: var(--green-light);
+      border-radius: 50%;
+      animation: bounce 1.2s infinite;
+    }
+    .dot:nth-child(2) { animation-delay:.2s; }
+    .dot:nth-child(3) { animation-delay:.4s; }
+
+    @keyframes bounce {
+      0%,80%,100% { transform:translateY(0); }
+      40%          { transform:translateY(-7px); }
+    }
+
+    /* ── Suggestions ── */
+    .suggestions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding: 10px 16px 4px;
+      background: var(--cream);
+      direction: rtl;
+    }
+
+    .suggestion-chip {
+      background: var(--white);
+      border: 1.5px solid var(--gold);
+      color: var(--green-dark);
+      padding: 5px 13px;
+      border-radius: 20px;
+      font-size: 13px;
+      font-family: var(--font-urdu);
+      cursor: pointer;
+      transition: background .15s, color .15s;
+      direction: rtl;
+    }
+
+    .suggestion-chip:hover,
+    .suggestion-chip:active {
+      background: var(--green);
+      color: var(--white);
+      border-color: var(--green);
+    }
+
+    /* ── Input ── */
+    .input-area {
+      background: var(--white);
+      padding: 14px 16px;
+      display: flex;
+      gap: 10px;
+      align-items: flex-end;
+      border-top: 1.5px solid var(--gray-200);
+      box-shadow: var(--shadow);
+    }
+
+    textarea {
+      flex: 1;
+      font-family: var(--font-urdu);
+      font-size: 15px;
+      direction: rtl;
+      border: 1.5px solid var(--gray-200);
+      border-radius: 14px;
+      padding: 10px 14px;
+      resize: none;
+      outline: none;
+      min-height: 44px;
+      max-height: 120px;
+      color: #1a2e1f;
+      background: var(--gray-100);
+      transition: border .2s;
+      line-height: 1.7;
+    }
+
+    textarea:focus { border-color: var(--green-light); background: var(--white); }
+    textarea::placeholder { color: var(--gray-500); }
+
+    .send-btn {
+      width: 44px; height: 44px;
+      background: linear-gradient(135deg,var(--green),var(--green-light));
+      border: none;
+      border-radius: 50%;
+      cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      box-shadow: 0 3px 12px rgba(26,122,74,0.35);
+      transition: transform .15s, box-shadow .15s;
+      flex-shrink: 0;
+    }
+
+    .send-btn:hover  { transform:scale(1.09); box-shadow:0 5px 18px rgba(26,122,74,0.45); }
+    .send-btn:active { transform:scale(0.96); }
+    .send-btn svg    { width:20px; height:20px; fill:white; }
+
+    /* ── Developer card ── */
+    .dev-card {
+      background: linear-gradient(135deg, rgba(13,79,46,0.95) 0%, rgba(26,122,74,0.88) 100%);
+      border-top: 1.5px solid rgba(201,168,76,0.35);
+      padding: 14px 18px 10px;
+      direction: ltr;
+      text-align: center;
+    }
+
+    .dev-label {
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 1.5px;
+      color: var(--gold);
+      font-family: Georgia, 'Times New Roman', serif;
+      margin-bottom: 6px;
+      opacity: 0.85;
+    }
+
+    .dev-name {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--gold-light);
+      font-family: Georgia, 'Times New Roman', serif;
+      letter-spacing: 0.5px;
+      margin-bottom: 8px;
+    }
+
+    .dev-contacts {
+      display: flex;
+      justify-content: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .dev-contact-item {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      color: rgba(255,255,255,0.80);
+      font-size: 11px;
+      font-family: 'Courier New', monospace;
+      background: rgba(255,255,255,0.07);
+      padding: 4px 10px;
+      border-radius: 20px;
+      border: 1px solid rgba(201,168,76,0.25);
+      text-decoration: none;
+      transition: background .15s, color .15s;
+    }
+
+    .dev-contact-item:hover,
+    .dev-contact-item:active {
+      background: rgba(201,168,76,0.2);
+      color: var(--gold-light);
+    }
+
+    /* ── Footer ── */
+    .footer {
+      text-align: center;
+      color: rgba(255,255,255,0.35);
+      font-size: 10px;
+      padding: 6px 0 5px;
+      font-family: Georgia, serif;
+      background: rgba(0,0,0,0.14);
+      border-radius: 0 0 22px 22px;
+    }
+
+    @media (max-width: 500px) {
+      .app-wrapper  { max-width:100%; }
+      .header       { border-radius:0; }
+      .footer       { border-radius:0; }
+      .chat-area    { max-height:56vh; }
+    }
+  </style>
+</head>
+<body>
+<div class="app-wrapper">
+
+  <div class="header">
+    <div class="logo-circle">🌙</div>
+    <div class="header-text">
+      <h1>اردو GPT</h1>
+      <p><span class="status-dot"></span> آن لائن — اردو AI معاون</p>
+    </div>
+  </div>
+
+  <div class="chat-area" id="chatArea">
+    <div class="msg bot">
+      <div class="avatar">🌙</div>
+      <div class="bubble">
+        السلام علیکم! میں <b>اردو GPT</b> ہوں — آپ کا ذہین اردو معاون۔<br>
+        آپ مجھ سے کچھ بھی پوچھ سکتے ہیں۔ میں آپ کی مدد کے لیے حاضر ہوں! 😊
+      </div>
+    </div>
+  </div>
+
+  <div class="suggestions" id="suggestions">
+    <div class="suggestion-chip" onclick="sendSuggestion(this)">اردو شاعری لکھو</div>
+    <div class="suggestion-chip" onclick="sendSuggestion(this)">پاکستان کی تاریخ</div>
+    <div class="suggestion-chip" onclick="sendSuggestion(this)">اردو سیکھنے میں مدد</div>
+    <div class="suggestion-chip" onclick="sendSuggestion(this)">لطیفہ سناؤ</div>
+  </div>
+
+  <div class="input-area">
+    <button class="send-btn" onclick="sendMessage()" title="بھیجیں">
+      <svg viewBox="0 0 24 24"><path d="M2 21l21-9L2 3v7l15 2-15 2z"/></svg>
+    </button>
+    <textarea id="userInput" rows="1"
+      placeholder="یہاں لکھیں..."
+      onkeydown="handleKey(event)"
+      oninput="autoResize(this)"></textarea>
+  </div>
+
+  <div class="dev-card">
+    <div class="dev-label">Developed By</div>
+    <div class="dev-name">M Zulqarnain</div>
+    <div class="dev-contacts">
+      <a class="dev-contact-item" href="mailto:zulqarnainkhan988@gmail.com">
+        ✉️ zulqarnainkhan988@gmail.com
+      </a>
+      <a class="dev-contact-item" href="tel:+923013045649">
+        📞 +92 301 3045649
+      </a>
+    </div>
+  </div>
+
+  <div class="footer">Powered by Anthropic Claude &nbsp;|&nbsp; اردو GPT</div>
+
+</div><!-- end app-wrapper -->
+
+<script>
+  const chatArea   = document.getElementById('chatArea');
+  const userInput  = document.getElementById('userInput');
+  const suggestions = document.getElementById('suggestions');
+  let conversationHistory = [];
+
+  function autoResize(el) {
+    el.style.height = 'auto';
+    el.style.height = Math.min(el.scrollHeight, 120) + 'px';
+  }
+
+  function handleKey(e) {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      sendMessage();
+    }
+  }
+
+  function sendSuggestion(chip) {
+    userInput.value = chip.textContent.trim();
+    suggestions.style.display = 'none';
+    sendMessage();
+  }
+
+  function appendMessage(role, text) {
+    const wrap   = document.createElement('div');
+    wrap.className = 'msg ' + role;
+    const av     = document.createElement('div');
+    av.className = 'avatar';
+    av.textContent = role === 'bot' ? '🌙' : '👤';
+    const bubble = document.createElement('div');
+    bubble.className = 'bubble';
+    bubble.innerHTML = text.replace(/\n/g, '<br>');
+    wrap.appendChild(av);
+    wrap.appendChild(bubble);
+    chatArea.appendChild(wrap);
+    chatArea.scrollTop = chatArea.scrollHeight;
+  }
+
+  function showTyping() {
+    const wrap = document.createElement('div');
+    wrap.className = 'msg bot'; wrap.id = 'typing';
+    const av = document.createElement('div');
+    av.className = 'avatar'; av.textContent = '🌙';
+    const b  = document.createElement('div');
+    b.className = 'typing-bubble';
+    b.innerHTML = '<div class="dot"></div><div class="dot"></div><div class="dot"></div>';
+    wrap.appendChild(av); wrap.appendChild(b);
+    chatArea.appendChild(wrap);
+    chatArea.scrollTop = chatArea.scrollHeight;
+  }
+
+  function hideTyping() {
+    const t = document.getElementById('typing');
+    if (t) t.remove();
+  }
+
+  async function sendMessage() {
+    const text = userInput.value.trim();
+    if (!text) return;
+    suggestions.style.display = 'none';
+    appendMessage('user', text);
+    conversationHistory.push({ role: 'user', content: text });
+    userInput.value = '';
+    userInput.style.height = 'auto';
+    showTyping();
+
+    try {
+      const res = await fetch('https://api.anthropic.com/v1/messages', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          model: 'claude-sonnet-4-20250514',
+          max_tokens: 1000,
+          system: `آپ "اردو GPT" ہیں — ایک ذہین، دوستانہ اور مددگار اردو AI معاون۔
+آپ کی خاصیتیں:
+- ہمیشہ خالص اردو میں جواب دیں (نستعلیق رسم الخط)
+- گرم جوش، محترمانہ اور دوستانہ انداز
+- اردو ادب، شاعری، پاکستانی ثقافت اور تاریخ کا گہرا علم
+- پیچیدہ موضوعات کو سادہ اردو میں سمجھانے کی صلاحیت
+- اگر کوئی انگریزی میں پوچھے تو بھی اردو میں جواب دیں
+- ہر جواب کے آخر میں ایک چھوٹا سا مددگار سوال یا پیشکش کریں`,
+          messages: conversationHistory
+        })
+      });
+
+      const data  = await res.json();
+      hideTyping();
+      const reply = data.content?.[0]?.text
+                  || 'معذرت، کوئی مسئلہ پیش آگیا۔ دوبارہ کوشش کریں۔';
+      conversationHistory.push({ role: 'assistant', content: reply });
+      appendMessage('bot', reply);
+    } catch (err) {
+      hideTyping();
+      appendMessage('bot', 'معذرت، سرور سے رابطہ نہیں ہو پا رہا۔ براہ کرم دوبارہ کوشش کریں۔');
+    }
+  }
+</script>
+</body>
+</html>
